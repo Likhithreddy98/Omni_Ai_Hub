@@ -15,7 +15,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class OmniCookieManager @Inject constructor(
-    private val secureStorage: SecureSessionStorage
+    private val secureStorage: SecureSessionStorage,
 ) {
     private val nativeCookieManager: CookieManager = CookieManager.getInstance()
 

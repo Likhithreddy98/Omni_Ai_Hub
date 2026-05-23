@@ -29,9 +29,9 @@ import javax.inject.Singleton
  */
 @Singleton
 class HeadlessWebViewPool @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val bridgeHandler: JsBridgeHandler,
-    private val cookieManager: OmniCookieManager
+    private val cookieManager: OmniCookieManager,
 ) {
     private val poolScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -50,7 +50,7 @@ class HeadlessWebViewPool @Inject constructor(
      */
     fun initialize() {
         poolScope.launch {
-            LLMProvider.values().map { provider ->
+            LLMProvider.entries.map { provider ->
                 async(Dispatchers.Main) {
                     val engine = engineFor(provider)
                     if (!engine.isReady) {
@@ -65,7 +65,7 @@ class HeadlessWebViewPool @Inject constructor(
      * Sends [prompt] to all three providers concurrently.
      * Each engine runs independently; one failure does not affect the others.
      */
-    fun sendPrompt(prompt: String, activeProviders: Set<LLMProvider> = LLMProvider.values().toSet()) {
+    fun sendPrompt(prompt: String, activeProviders: Set<LLMProvider> = LLMProvider.entries.toSet()) {
         poolScope.launch {
             activeProviders.map { provider ->
                 async(Dispatchers.Main) {

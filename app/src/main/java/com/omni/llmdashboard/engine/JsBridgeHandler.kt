@@ -5,7 +5,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.omni.llmdashboard.domain.model.LLMProvider
 import com.omni.llmdashboard.domain.model.LLMResponse
-import com.omni.llmdashboard.domain.model.ResponseState
+import com.omni.llmdashboard.domain.model.LLMResponse.Companion.error
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -27,7 +27,7 @@ class JsBridgeHandler @Inject constructor() {
 
     private val _responseFlow = MutableSharedFlow<LLMResponse>(
         replay = 1,
-        extraBufferCapacity = 64
+        extraBufferCapacity = 64,
     )
     val responseFlow: SharedFlow<LLMResponse> = _responseFlow.asSharedFlow()
 
@@ -42,11 +42,11 @@ class JsBridgeHandler @Inject constructor() {
     fun onMessage(jsonString: String) {
         try {
             val obj: JsonObject = gson.fromJson(jsonString, JsonObject::class.java)
-            val providerName = obj.get("provider")?.asString ?: return
-            val type = obj.get("type")?.asString ?: return
-            val data = obj.get("data")?.asString ?: ""
+            val providerName = obj["provider"]?.asString ?: return
+            val type = obj["type"]?.asString ?: return
+            val data = obj["data"]?.asString ?: ""
 
-            val provider = LLMProvider.values().firstOrNull { it.name == providerName } ?: return
+            val provider = LLMProvider.entries.firstOrNull { it.name == providerName } ?: return
             val startTime = startTimes[provider] ?: System.currentTimeMillis()
 
             val response = when (type) {
@@ -54,13 +54,13 @@ class JsBridgeHandler @Inject constructor() {
                 "STREAMING" -> LLMResponse.streaming(provider, data, startTime)
                 "COMPLETE" -> LLMResponse.complete(provider, data, startTime)
                 "SESSION_EXPIRED" -> LLMResponse.sessionExpired(provider)
-                "ERROR" -> LLMResponse.error(provider, data)
+                "ERROR" -> error(provider, data)
                 else -> null
             }
 
             response?.let { _responseFlow.tryEmit(it) }
 
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // Silently swallow malformed bridge messages
         }
     }

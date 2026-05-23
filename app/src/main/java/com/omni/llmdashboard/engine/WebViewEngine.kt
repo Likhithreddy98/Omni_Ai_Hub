@@ -28,7 +28,7 @@ class WebViewEngine(
     context: Context,
     val provider: LLMProvider,
     private val bridgeHandler: JsBridgeHandler,
-    private val cookieManager: OmniCookieManager
+    private val cookieManager: OmniCookieManager,
 ) {
     private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -50,7 +50,6 @@ class WebViewEngine(
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            databaseEnabled = true
             setSupportMultipleWindows(false)
             loadsImagesAutomatically = false       // save memory — we don't need images
             blockNetworkImage = true               // further reduce bandwidth
@@ -114,7 +113,7 @@ class WebViewEngine(
     fun injectScript(script: String, maxWaitMs: Long = 8_000L) {
         engineScope.launch {
             val deadline = System.currentTimeMillis() + maxWaitMs
-            while (!isReady && System.currentTimeMillis() < deadline) {
+            while (!isReady && (System.currentTimeMillis() < deadline)) {
                 delay(200)
             }
             if (!isReady) {

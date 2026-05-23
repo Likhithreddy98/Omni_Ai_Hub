@@ -1,6 +1,5 @@
 package com.omni.llmdashboard.ui.screens.home
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -51,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -81,17 +81,20 @@ import kotlin.OptIn
 fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
     webViewPool: HeadlessWebViewPool,
-    onNavigateToSettings: () -> Unit
+    onNavigateToSettings: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val sessions by viewModel.sessions.collectAsState()
-    val pagerState = rememberPagerState(pageCount = { LLMProvider.values().size + 1 })
+    val pagerState = rememberPagerState(pageCount = { LLMProvider.entries.size + 1 })
     val scope = rememberCoroutineScope()
 
     // Tab labels: "All" + each provider name
     val tabs = listOf("All") + LLMProvider.values().map { it.displayName }
 
     Box(modifier = Modifier.fillMaxSize().background(BackgroundDeep)) {
+
+        // ── Hidden headless WebViews attached to window ──────────────────────
+        HiddenWebViewLayer(webViewPool = webViewPool)
 
         Column(modifier = Modifier.fillMaxSize()) {
 
@@ -123,8 +126,7 @@ fun HomeScreen(
                     // "All" page — vertical stack of all three cards
                     AllResponsesView(
                         responses = uiState.responses,
-                        isSubmitting = uiState.isSubmitting,
-                        onRelinkClick = { provider ->
+                        onRelinkClick = { _ ->
                             onNavigateToSettings()
                         }
                     )
@@ -156,11 +158,6 @@ fun HomeScreen(
                 )
             }
         }
-
-        // ── Hidden headless WebViews attached to window ──────────────────────
-        // They must be part of the layout tree to render pages.
-        // Sized at 0.dp so they are invisible.
-        HiddenWebViewLayer(webViewPool = webViewPool)
     }
 }
 
@@ -285,7 +282,6 @@ private fun ProviderTabRow(
 @Composable
 private fun AllResponsesView(
     responses: Map<LLMProvider, com.omni.llmdashboard.domain.model.LLMResponse>,
-    isSubmitting: Boolean,
     onRelinkClick: (LLMProvider) -> Unit
 ) {
     val scrollState = rememberScrollState()
@@ -296,7 +292,7 @@ private fun AllResponsesView(
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        LLMProvider.values().forEach { provider ->
+        LLMProvider.entries.forEach { provider ->
             val response = responses[provider]
                 ?: com.omni.llmdashboard.domain.model.LLMResponse.idle(provider)
             LLMResponseCard(
@@ -341,12 +337,12 @@ private fun SingleProviderView(
  */
 @Composable
 private fun HiddenWebViewLayer(webViewPool: HeadlessWebViewPool) {
-    Box(modifier = Modifier.size(0.dp)) {
+    Box(modifier = Modifier.size(1.dp).alpha(0f)) {
         LLMProvider.values().forEach { provider ->
             AndroidView(
                 factory = { webViewPool.getWebView(provider) },
-                modifier = Modifier.size(0.dp),
-                update = { /* no-op — pool manages its own state */ }
+                modifier = Modifier.size(1.dp),
+                update = { /* no-op */ }
             )
         }
     }
