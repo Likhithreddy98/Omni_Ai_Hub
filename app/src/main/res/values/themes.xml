@@ -1,0 +1,17 @@
+<resources>
+    <!-- Base application theme -->
+    <style name="Theme.OmniLLM" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/background_deep</item>
+        <item name="android:statusBarColor">@color/background_deep</item>
+        <item name="android:navigationBarColor">@color/background_deep</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <!-- Splash screen theme -->
+    <style name="Theme.OmniLLM.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/background_deep</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.OmniLLM</item>
+    </style>
+</resources>

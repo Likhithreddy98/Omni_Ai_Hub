@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer glow circle -->
+    <path
+        android:fillColor="#336C63FF"
+        android:pathData="M54,20 A34,34 0 1,1 53.99,20 Z"/>
+
+    <!-- Main circle gradient -->
+    <path
+        android:fillColor="#FF6C63FF"
+        android:pathData="M54,24 A30,30 0 1,1 53.99,24 Z"/>
+
+    <!-- Lightning / spark symbol -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M50,36 L44,54 L52,54 L46,72 L64,48 L56,48 L62,36 Z"/>
+
+</vector>

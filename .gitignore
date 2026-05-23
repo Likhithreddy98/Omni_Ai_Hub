@@ -1,0 +1,35 @@
+# Built variants and outputs
+**/build/
+**/build-cache/
+**/*.apk
+**/*.aar
+
+# Gradle files
+.gradle/
+/local.properties
+/.gradle
+/gradle/wrapper/gradle-wrapper.jar.bak
+
+# IDE files
+.idea/
+*.iml
+*.ipr
+*.iws
+.project
+.classpath
+.cproject
+.settings/
+.navigation/
+
+# OS specific files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+
+# Temporary & system cache files
+*.log
+*.tmp
+*.bak
+.kotlin/
+.ksp/

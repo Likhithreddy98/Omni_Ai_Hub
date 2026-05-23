@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">OmniLLM Dashboard</string>
+    <string name="home_title">OmniLLM</string>
+    <string name="settings_title">Account Setup</string>
+    <string name="link_account">Link Account</string>
+    <string name="unlink_account">Unlink</string>
+    <string name="prompt_hint">Ask all three AIs anything…</string>
+    <string name="send_button">Send</string>
+    <string name="session_expired">Session expired. Please re-link your account in settings.</string>
+    <string name="no_accounts_linked">No accounts linked. Go to Settings to link your accounts.</string>
+    <string name="chatgpt_name">ChatGPT</string>
+    <string name="claude_name">Claude</string>
+    <string name="gemini_name">Gemini</string>
+    <string name="tab_all">All</string>
+    <string name="copy_response">Copy response</string>
+    <string name="clear_responses">Clear</string>
+    <string name="streaming_label">Streaming…</string>
+    <string name="idle_label">Waiting for prompt…</string>
+    <string name="loading_label">Connecting…</string>
+    <string name="complete_label">Done</string>
+    <string name="error_label">Error</string>
+</resources>
