@@ -11,7 +11,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.omni.llmdashboard.data.local.OmniCookieManager
 import com.omni.llmdashboard.engine.HeadlessWebViewPool
 import com.omni.llmdashboard.ui.navigation.AppNavigation
-import com.omni.llmdashboard.ui.theme.OmniTheme
+import com.omni.llmdashboard.ui.theme.OmniLLMTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            OmniTheme {
+            OmniLLMTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     AppNavigation(
                         webViewPool = webViewPool,

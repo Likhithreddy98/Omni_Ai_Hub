@@ -2,10 +2,10 @@ package com.omni.llmdashboard.ui.screens.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,38 +23,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Clear
-import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -64,277 +54,376 @@ import com.omni.llmdashboard.domain.model.ResponseState
 import com.omni.llmdashboard.engine.HeadlessWebViewPool
 import com.omni.llmdashboard.ui.components.ChatInputBar
 import com.omni.llmdashboard.ui.components.LLMResponseCard
-import com.omni.llmdashboard.ui.theme.AccentPrimary
-import com.omni.llmdashboard.ui.theme.AccentSecondary
-import com.omni.llmdashboard.ui.theme.BackgroundCard
-import com.omni.llmdashboard.ui.theme.BackgroundDeep
-import com.omni.llmdashboard.ui.theme.BackgroundElevated
-import com.omni.llmdashboard.ui.theme.BorderSubtle
-import com.omni.llmdashboard.ui.theme.TextMuted
-import com.omni.llmdashboard.ui.theme.TextPrimary
-import com.omni.llmdashboard.ui.theme.TextSecondary
-import kotlinx.coroutines.launch
-import kotlin.OptIn
+import com.omni.llmdashboard.ui.theme.Canvas
+import com.omni.llmdashboard.ui.theme.GeminiHigh
+import com.omni.llmdashboard.ui.theme.GptHigh
+import com.omni.llmdashboard.ui.theme.Ink
+import com.omni.llmdashboard.ui.theme.Ink2
+import com.omni.llmdashboard.ui.theme.Ink3
+import com.omni.llmdashboard.ui.theme.Ink4
+import com.omni.llmdashboard.ui.theme.Ink5
+import com.omni.llmdashboard.ui.theme.Paper
+import com.omni.llmdashboard.ui.theme.Paper2
+import com.omni.llmdashboard.ui.theme.Rule
+import com.omni.llmdashboard.ui.theme.Rule2
+import com.omni.llmdashboard.ui.theme.StatusGreen
+import com.omni.llmdashboard.ui.theme.StatusGreenGlow
+import com.omni.llmdashboard.ui.theme.SurfaceWhite
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
     webViewPool: HeadlessWebViewPool,
-    onNavigateToSettings: () -> Unit,
+    onNavigateToSettings: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val sessions by viewModel.sessions.collectAsState()
-    val pagerState = rememberPagerState(pageCount = { LLMProvider.entries.size + 1 })
-    val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
 
-    // Tab labels: "All" + each provider name
-    val tabs = listOf("All") + LLMProvider.values().map { it.displayName }
+    val linkedCount = sessions.count { (_, s) -> s.isLinked }
+    val hasResponses = uiState.responses.values.any { it.text.isNotBlank() }
 
-    Box(modifier = Modifier.fillMaxSize().background(BackgroundDeep)) {
+    Box(modifier = Modifier.fillMaxSize().background(Paper)) {
 
-        // ── Hidden headless WebViews attached to window ──────────────────────
+        // ── Hidden WebViews (0dp, invisible but window-attached) ─────────────
         HiddenWebViewLayer(webViewPool = webViewPool)
 
         Column(modifier = Modifier.fillMaxSize()) {
 
-            // ── App header ───────────────────────────────────────────────────
-            HomeTopBar(
-                linkedCount = sessions.count { (_, s) -> s.isLinked },
+            // ── App Header ───────────────────────────────────────────────────
+            NexusHeader(
+                linkedCount = linkedCount,
+                hasResponses = hasResponses,
                 onClear = viewModel::clearResponses,
-                onSettingsClick = onNavigateToSettings,
-                hasContent = uiState.responses.values.any { it.text.isNotBlank() }
+                onSettings = onNavigateToSettings
             )
 
-            // ── Provider tabs ────────────────────────────────────────────────
-            ProviderTabRow(
-                tabs = tabs,
-                selectedIndex = pagerState.currentPage,
-                onTabClick = { i -> scope.launch { pagerState.animateScrollToPage(i) } }
-            )
+            HorizontalDivider(color = Rule, thickness = 1.dp)
 
-            HorizontalDivider(color = BorderSubtle)
-
-            // ── Response pager ───────────────────────────────────────────────
-            HorizontalPager(
-                state = pagerState,
+            // ── Scrollable Content ───────────────────────────────────────────
+            Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-            ) { page ->
-                if (page == 0) {
-                    // "All" page — vertical stack of all three cards
-                    AllResponsesView(
-                        responses = uiState.responses,
-                        onRelinkClick = { _ ->
-                            onNavigateToSettings()
-                        }
-                    )
-                } else {
-                    // Single provider page
-                    val provider = LLMProvider.values()[page - 1]
-                    val response = uiState.responses[provider]
-                        ?: com.omni.llmdashboard.domain.model.LLMResponse.idle(provider)
-                    SingleProviderView(
-                        response = response,
-                        onRelinkClick = { onNavigateToSettings() }
-                    )
+                    .verticalScroll(scrollState)
+            ) {
+                // ── Active Models Section ─────────────────────────────────────
+                SectionHeader(title = "Active Models", action = "Manage", onAction = onNavigateToSettings)
+                ModelStatusList(sessions = sessions)
+
+                HorizontalDivider(
+                    color = Rule,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                )
+
+                // ── Responses Section ─────────────────────────────────────────
+                AnimatedVisibility(
+                    visible = hasResponses || uiState.isSubmitting,
+                    enter = fadeIn() + slideInVertically { it / 2 }
+                ) {
+                    Column {
+                        SectionHeader(title = "Responses", action = null, onAction = null)
+                        ResponsesList(
+                            responses = uiState.responses,
+                            isSubmitting = uiState.isSubmitting,
+                            onRelinkClick = { onNavigateToSettings() }
+                        )
+                    }
                 }
+
+                // ── Empty state ───────────────────────────────────────────────
+                AnimatedVisibility(
+                    visible = !hasResponses && !uiState.isSubmitting,
+                    enter = fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    EmptyResponsesHint()
+                }
+
+                Spacer(Modifier.height(16.dp))
             }
 
-            // ── Input bar ────────────────────────────────────────────────────
-            HorizontalDivider(color = BorderSubtle)
+            HorizontalDivider(color = Rule, thickness = 1.dp)
+
+            // ── Prompt Input ─────────────────────────────────────────────────
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(BackgroundElevated)
+                    .background(Paper2)
                     .navigationBarsPadding()
             ) {
                 ChatInputBar(
                     value = uiState.promptText,
                     onValueChange = viewModel::onPromptChange,
                     onSend = viewModel::sendPrompt,
-                    isSubmitting = uiState.isSubmitting
+                    isSubmitting = uiState.isSubmitting,
+                    sessions = sessions
                 )
             }
         }
     }
 }
 
-// ── Sub-composables ──────────────────────────────────────────────────────────
+// ── Header ───────────────────────────────────────────────────────────────────
 
 @Composable
-private fun HomeTopBar(
+private fun NexusHeader(
     linkedCount: Int,
-    hasContent: Boolean,
+    hasResponses: Boolean,
     onClear: () -> Unit,
-    onSettingsClick: () -> Unit
+    onSettings: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .background(BackgroundElevated)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .background(Paper)
+            .padding(horizontal = 24.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Wordmark
+        Column {
+            Text(
+                text = "AI AGGREGATOR",
+                style = MaterialTheme.typography.labelSmall,
+                color = Ink4,
+                letterSpacing = 1.4.sp
+            )
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = "Omni",
+                    style = MaterialTheme.typography.displayLarge,
+                    color = Ink,
+                    fontWeight = FontWeight.W700
+                )
+                Text(
+                    text = "LLM",
+                    style = MaterialTheme.typography.displayLarge,
+                    color = Ink3,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.W400
+                )
+            }
+        }
+
+        // Actions
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AnimatedVisibility(visible = hasResponses) {
+                IconPillBtn(
+                    onClick = onClear,
+                    content = {
+                        Icon(Icons.Rounded.Clear, "Clear", tint = Ink3, modifier = Modifier.size(16.dp))
+                    }
+                )
+            }
+            IconPillBtn(onClick = onSettings) {
+                Icon(Icons.Rounded.Settings, "Settings", tint = Ink3, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun IconPillBtn(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(SurfaceWhite)
+            .border(1.dp, Rule, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
+// ── Section header ────────────────────────────────────────────────────────────
+
+@Composable
+private fun SectionHeader(title: String, action: String?, onAction: (() -> Unit)?) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title.uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            color = Ink4,
+            letterSpacing = 1.0.sp
+        )
+        if (action != null && onAction != null) {
+            Text(
+                text = action,
+                style = MaterialTheme.typography.labelMedium,
+                color = Ink3,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .clickable(onClick = onAction)
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+            )
+        }
+    }
+}
+
+// ── Active Models List ────────────────────────────────────────────────────────
+
+@Composable
+private fun ModelStatusList(
+    sessions: Map<com.omni.llmdashboard.domain.model.LLMProvider,
+            com.omni.llmdashboard.domain.model.SessionState>
+) {
+    Column(modifier = Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        LLMProvider.values().forEach { provider ->
+            val session = sessions[provider]
+            val isLinked = session?.isLinked == true
+            ModelItem(provider = provider, isLinked = isLinked)
+        }
+    }
+}
+
+@Composable
+private fun ModelItem(provider: LLMProvider, isLinked: Boolean) {
+    val brandColor = provider.brandColorCompose()
+    val brandLight = provider.brandLightCompose()
+    val pipAlpha by animateFloatAsState(if (isLinked) 1f else 0.4f, label = "pip")
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isLinked) SurfaceWhite else Color.Transparent)
+            .then(
+                if (isLinked) Modifier.border(1.dp, Rule, RoundedCornerShape(16.dp)) else Modifier
+            )
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Provider logo pill
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(brandLight),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = provider.iconChar,
+                style = MaterialTheme.typography.labelMedium,
+                color = brandColor,
+                fontWeight = FontWeight.W700
+            )
+        }
+
+        // Info
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = provider.displayName,
+                style = MaterialTheme.typography.titleMedium,
+                color = Ink
+            )
+            Text(
+                text = provider.modelSubtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = Ink4
+            )
+        }
+
+        // Status pip + label
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        Brush.linearGradient(listOf(AccentPrimary, AccentSecondary))
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            Column {
-                Text(
-                    text = "OmniLLM",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-                Text(
-                    text = "$linkedCount account${if (linkedCount != 1) "s" else ""} linked",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted
-                )
-            }
-        }
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AnimatedVisibility(visible = hasContent) {
-                IconButton(onClick = onClear) {
-                    Icon(Icons.Rounded.Clear, "Clear", tint = TextMuted, modifier = Modifier.size(20.dp))
-                }
-            }
-            IconButton(onClick = onSettingsClick) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(BackgroundCard)
-                        .border(1.dp, BorderSubtle, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Dashboard,
-                        contentDescription = "Settings",
-                        tint = TextSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(if (isLinked) StatusGreen else Ink5)
+                    .then(if (isLinked) Modifier.border(3.dp, StatusGreenGlow, CircleShape) else Modifier)
+                    .alpha(pipAlpha)
+            )
+            Text(
+                text = if (isLinked) "Active" else "Not linked",
+                style = MaterialTheme.typography.labelSmall,
+                color = Ink4,
+                fontSize = 9.sp,
+                letterSpacing = 0.5.sp
+            )
         }
     }
 }
 
-@Composable
-private fun ProviderTabRow(
-    tabs: List<String>,
-    selectedIndex: Int,
-    onTabClick: (Int) -> Unit
-) {
-    ScrollableTabRow(
-        selectedTabIndex = selectedIndex,
-        containerColor = BackgroundElevated,
-        contentColor = AccentPrimary,
-        edgePadding = 16.dp,
-        indicator = { tabPositions ->
-            if (selectedIndex < tabPositions.size) {
-                TabRowDefaults.SecondaryIndicator(
-                    modifier = Modifier.tabIndicatorOffset(tabPositions[selectedIndex]),
-                    color = AccentPrimary,
-                    height = 2.dp
-                )
-            }
-        },
-        divider = {}
-    ) {
-        tabs.forEachIndexed { index, label ->
-            Tab(
-                selected = selectedIndex == index,
-                onClick = { onTabClick(index) },
-                modifier = Modifier.height(44.dp)
-            ) {
-                val color = if (selectedIndex == index) AccentPrimary else TextMuted
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = color,
-                    fontSize = 13.sp
-                )
-            }
-        }
-    }
-}
+// ── Responses ─────────────────────────────────────────────────────────────────
 
 @Composable
-private fun AllResponsesView(
+private fun ResponsesList(
     responses: Map<LLMProvider, com.omni.llmdashboard.domain.model.LLMResponse>,
+    isSubmitting: Boolean,
     onRelinkClick: (LLMProvider) -> Unit
 ) {
-    val scrollState = rememberScrollState()
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.padding(horizontal = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        LLMProvider.entries.forEach { provider ->
+        LLMProvider.values().forEach { provider ->
             val response = responses[provider]
                 ?: com.omni.llmdashboard.domain.model.LLMResponse.idle(provider)
-            LLMResponseCard(
-                response = response,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(
-                        when {
-                            response.text.length > 500 -> 320.dp
-                            response.state == ResponseState.IDLE -> 100.dp
-                            else -> 200.dp
-                        }
-                    ),
-                onRelinkClick = onRelinkClick
-            )
+            if (response.state != ResponseState.IDLE || isSubmitting) {
+                LLMResponseCard(
+                    response = response,
+                    modifier = Modifier.fillMaxWidth(),
+                    onRelinkClick = onRelinkClick
+                )
+            }
         }
         Spacer(Modifier.height(8.dp))
     }
 }
 
+// ── Empty state ───────────────────────────────────────────────────────────────
+
 @Composable
-private fun SingleProviderView(
-    response: com.omni.llmdashboard.domain.model.LLMResponse,
-    onRelinkClick: (LLMProvider) -> Unit
-) {
-    Box(
+private fun EmptyResponsesHint() {
+    Column(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(12.dp)
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        LLMResponseCard(
-            response = response,
-            modifier = Modifier.fillMaxSize(),
-            onRelinkClick = onRelinkClick
+        // Mini provider badge row
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(GptHigh to "GP", com.omni.llmdashboard.ui.theme.ClaudeHigh to "Cl", GeminiHigh to "Gm").forEach { (color, label) ->
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(color.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(text = label, style = MaterialTheme.typography.labelSmall, color = color, fontWeight = FontWeight.W700)
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "Type a prompt below",
+            style = MaterialTheme.typography.titleMedium,
+            color = Ink2
+        )
+        Text(
+            text = "Responses from all linked models will appear here simultaneously.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Ink4,
+            modifier = Modifier.padding(horizontal = 24.dp)
         )
     }
 }
 
-/**
- * Attaches all three headless WebViews to the Compose layout at 0×0 size.
- * Required so Android can render their pages (WebViews need a window attachment).
- */
+// ── Hidden WebViews ───────────────────────────────────────────────────────────
+
 @Composable
 private fun HiddenWebViewLayer(webViewPool: HeadlessWebViewPool) {
     Box(modifier = Modifier.size(1.dp).alpha(0f)) {
@@ -342,7 +431,7 @@ private fun HiddenWebViewLayer(webViewPool: HeadlessWebViewPool) {
             AndroidView(
                 factory = { webViewPool.getWebView(provider) },
                 modifier = Modifier.size(1.dp),
-                update = { /* no-op */ }
+                update = { /* no-op — pool manages state */ }
             )
         }
     }

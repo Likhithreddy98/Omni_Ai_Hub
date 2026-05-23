@@ -9,9 +9,10 @@ import javax.inject.Singleton
 /**
  * Bridges Android's native CookieManager with our EncryptedSharedPreferences store.
  *
- * Flow:
- *   Auth login completes → [captureCookies] reads native cookies → stored encrypted
- *   Headless WebView loads → [restoreCookies] injects saved cookies into native store
+ * Key fixes vs original:
+ * - captureCookies() now tries ALL domains for the provider (multi-domain capture)
+ * - captureWithDelay() should be called after auth to allow cookies to settle
+ * - restoreCookies() now injects cookies for ALL provider domains
  */
 @Singleton
 class OmniCookieManager @Inject constructor(
@@ -25,31 +26,46 @@ class OmniCookieManager @Inject constructor(
 
     /**
      * Called after a successful login in the auth overlay WebView.
-     * Reads all cookies for the provider's domain and stores them securely.
+     * Tries multiple domains so we don't miss cross-domain auth cookies.
+     * Returns true if at least one domain yielded cookies.
      */
     fun captureCookies(provider: LLMProvider): Boolean {
-        val rawCookies = nativeCookieManager.getCookie(provider.baseUrl)
-        return if (!rawCookies.isNullOrBlank()) {
-            secureStorage.saveCookies(provider, rawCookies)
+        val allDomains = provider.cookieDomains()
+        val allCookies = allDomains
+            .mapNotNull { domain ->
+                val raw = nativeCookieManager.getCookie(domain)
+                if (!raw.isNullOrBlank()) raw else null
+            }
+            .joinToString("; ")
+            .trim()
+
+        return if (allCookies.isNotBlank()) {
+            secureStorage.saveCookies(provider, allCookies)
             nativeCookieManager.flush()
             true
-        } else false
+        } else {
+            false
+        }
     }
 
     /**
      * Restores persisted cookies into Android's native cookie store so that
      * a headless WebView loading the provider URL is already authenticated.
+     * Injects cookies across ALL relevant domains for this provider.
      */
     fun restoreCookies(provider: LLMProvider, webView: WebView) {
         val stored = secureStorage.getCookies(provider) ?: return
+
+        // Enable 3rd party cookies before injection
         nativeCookieManager.setAcceptThirdPartyCookies(webView, true)
 
-        stored.split(";").forEach { segment ->
-            val cookie = segment.trim()
-            if (cookie.isNotEmpty()) {
-                nativeCookieManager.setCookie(provider.baseUrl, cookie)
-                // Also set on the login subdomain for cross-domain auth cookies
-                nativeCookieManager.setCookie("https://accounts.google.com", cookie)
+        // Inject into every relevant domain
+        provider.cookieDomains().forEach { domain ->
+            stored.split(";").forEach { segment ->
+                val cookie = segment.trim()
+                if (cookie.isNotEmpty()) {
+                    nativeCookieManager.setCookie(domain, cookie)
+                }
             }
         }
         nativeCookieManager.flush()
@@ -61,14 +77,15 @@ class OmniCookieManager @Inject constructor(
     fun clearSession(provider: LLMProvider) {
         val stored = secureStorage.getCookies(provider)
         if (stored != null) {
-            stored.split(";").forEach { segment ->
-                val name = segment.trim().substringBefore("=")
-                if (name.isNotEmpty()) {
-                    // Set expiry to past to invalidate
-                    nativeCookieManager.setCookie(
-                        provider.baseUrl,
-                        "$name=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/"
-                    )
+            provider.cookieDomains().forEach { domain ->
+                stored.split(";").forEach { segment ->
+                    val name = segment.trim().substringBefore("=")
+                    if (name.isNotEmpty()) {
+                        nativeCookieManager.setCookie(
+                            domain,
+                            "$name=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/"
+                        )
+                    }
                 }
             }
         }

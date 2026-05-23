@@ -1,7 +1,6 @@
 package com.omni.llmdashboard.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -9,318 +8,323 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.omni.llmdashboard.domain.model.LLMProvider
 import com.omni.llmdashboard.domain.model.LLMResponse
 import com.omni.llmdashboard.domain.model.ResponseState
-import com.omni.llmdashboard.ui.theme.BackgroundCard
-import com.omni.llmdashboard.ui.theme.BackgroundElevated
-import com.omni.llmdashboard.ui.theme.BorderSubtle
-import com.omni.llmdashboard.ui.theme.StatusError
-import com.omni.llmdashboard.ui.theme.StatusStreaming
-import com.omni.llmdashboard.ui.theme.TextMuted
-import com.omni.llmdashboard.ui.theme.TextPrimary
-import com.omni.llmdashboard.ui.theme.TextSecondary
+import com.omni.llmdashboard.ui.theme.Ink
+import com.omni.llmdashboard.ui.theme.Ink2
+import com.omni.llmdashboard.ui.theme.Ink3
+import com.omni.llmdashboard.ui.theme.Ink4
+import com.omni.llmdashboard.ui.theme.Ink5
+import com.omni.llmdashboard.ui.theme.Rule
+import com.omni.llmdashboard.ui.theme.Rule2
+import com.omni.llmdashboard.ui.theme.StatusRed
+import com.omni.llmdashboard.ui.theme.StatusRedLight
+import com.omni.llmdashboard.ui.theme.SurfaceWhite
 
+/**
+ * NexusAI-styled response card.
+ * White card with subtle border, provider logo badge, model name,
+ * response body, and action footer.
+ */
 @Composable
 fun LLMResponseCard(
     response: LLMResponse,
     modifier: Modifier = Modifier,
-    onRelinkClick: ((LLMProvider) -> Unit)? = null
+    onRelinkClick: (LLMProvider) -> Unit
 ) {
-    val brandColor = response.provider.brandColorCompose()
+    val provider = response.provider
+    val brandColor = provider.brandColorCompose()
+    val brandLight = provider.brandLightCompose()
     val clipboardManager = LocalClipboardManager.current
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(BackgroundCard)
+            .clip(RoundedCornerShape(22.dp))
+            .background(SurfaceWhite)
             .border(
                 width = 1.dp,
-                color = when (response.state) {
-                    ResponseState.STREAMING -> StatusStreaming.copy(alpha = 0.6f)
-                    ResponseState.COMPLETE  -> brandColor.copy(alpha = 0.4f)
-                    ResponseState.ERROR,
-                    ResponseState.SESSION_EXPIRED -> StatusError.copy(alpha = 0.5f)
-                    else -> BorderSubtle
-                },
-                shape = RoundedCornerShape(16.dp)
+                color = if (response.state == ResponseState.STREAMING) brandColor.copy(alpha = 0.4f) else Rule,
+                shape = RoundedCornerShape(22.dp)
             )
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column {
 
-            // ── Header ──────────────────────────────────────────────────────
-            CardHeader(
-                provider = response.provider,
-                state = response.state,
-                brandColor = brandColor,
-                latencyMs = response.latencyMs,
-                wordCount = response.wordCount,
-                onCopy = {
-                    if (response.text.isNotBlank()) {
-                        clipboardManager.setText(AnnotatedString(response.text))
+            // ── Card header ──────────────────────────────────────────────────
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Provider logo
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(brandLight),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = provider.iconChar,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = brandColor,
+                        fontWeight = FontWeight.W700,
+                        fontSize = 10.sp
+                    )
+                }
+
+                // Name + sub-model
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = provider.displayName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Ink
+                    )
+                    Text(
+                        text = provider.modelSubtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Ink4,
+                        fontSize = 10.sp
+                    )
+                }
+
+                // Timing badge (shown when complete)
+                if (response.state == ResponseState.COMPLETE && response.latencyMs > 0) {
+                    Text(
+                        text = "${response.latencyMs / 1000.0}s",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Ink4,
+                        fontSize = 11.sp
+                    )
+                }
+
+                // Mini action buttons (copy / refresh) when complete
+                if (response.state == ResponseState.COMPLETE) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        MiniBtn(onClick = {
+                            clipboardManager.setText(AnnotatedString(response.text))
+                        }) {
+                            Icon(Icons.Rounded.ContentCopy, "Copy", tint = Ink4, modifier = Modifier.size(12.dp))
+                        }
                     }
                 }
-            )
-
-            // ── Loading progress bar ────────────────────────────────────────
-            if (response.state == ResponseState.LOADING || response.state == ResponseState.STREAMING) {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = if (response.state == ResponseState.STREAMING) StatusStreaming else brandColor,
-                    trackColor = BackgroundElevated,
-                    strokeCap = StrokeCap.Round
-                )
-            } else {
-                Spacer(Modifier.height(2.dp))
             }
 
-            // ── Body ────────────────────────────────────────────────────────
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-            ) {
-                when (response.state) {
-                    ResponseState.IDLE -> IdlePlaceholder(provider = response.provider)
-                    ResponseState.LOADING -> LoadingDots(brandColor)
-                    ResponseState.STREAMING,
-                    ResponseState.COMPLETE -> ResponseTextBody(text = response.text)
-                    ResponseState.SESSION_EXPIRED -> SessionExpiredBody(
-                        provider = response.provider,
-                        onRelinkClick = onRelinkClick
-                    )
-                    ResponseState.ERROR -> ErrorBody(message = response.error ?: "Unknown error")
+            // Divider
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Rule2))
+
+            // ── Card body ────────────────────────────────────────────────────
+            AnimatedContent(
+                targetState = response.state,
+                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(100)) },
+                label = "body"
+            ) { state ->
+                when (state) {
+                    ResponseState.IDLE -> {
+                        // Nothing shown — card won't be visible
+                    }
+
+                    ResponseState.LOADING -> {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            TypingDots(color = Ink5)
+                            Text(
+                                text = "Thinking…",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Ink4
+                            )
+                        }
+                    }
+
+                    ResponseState.STREAMING -> {
+                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                            Text(
+                                text = response.text.ifBlank { "…" },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Ink2,
+                                lineHeight = 22.sp
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TypingDots(color = brandColor)
+                                Text(
+                                    text = "Streaming",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = brandColor,
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
+
+                    ResponseState.COMPLETE -> {
+                        Text(
+                            text = response.text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Ink2,
+                            lineHeight = 22.sp,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                        )
+                    }
+
+                    ResponseState.ERROR -> {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(StatusRedLight)
+                                .padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(StatusRed))
+                            Text(
+                                text = response.error ?: "An error occurred",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = StatusRed,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    ResponseState.SESSION_EXPIRED -> {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Session expired for ${provider.displayName}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Ink4
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Rule)
+                                    .clickable { onRelinkClick(provider) }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(Icons.Rounded.Link, "Relink", tint = Ink3, modifier = Modifier.size(12.dp))
+                                Text(
+                                    text = "Re-link account",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Ink3
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── Footer (complete state) ───────────────────────────────────────
+            if (response.state == ResponseState.COMPLETE) {
+                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Rule2))
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FooterChip(label = "Copy", onClick = {
+                        clipboardManager.setText(AnnotatedString(response.text))
+                    })
+                    FooterChip(label = "${response.wordCount} words", onClick = {})
                 }
             }
         }
     }
 }
 
-// ── Sub-composables ──────────────────────────────────────────────────────────
-
 @Composable
-private fun CardHeader(
-    provider: LLMProvider,
-    state: ResponseState,
-    brandColor: Color,
-    latencyMs: Long,
-    wordCount: Int,
-    onCopy: () -> Unit
-) {
-    Row(
+private fun MiniBtn(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .background(BackgroundElevated)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // Brand icon badge
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(brandColor.copy(alpha = 0.18f))
-                    .border(1.dp, brandColor.copy(alpha = 0.5f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = provider.iconChar,
-                    fontSize = 13.sp,
-                    color = brandColor
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = provider.displayName,
-                style = MaterialTheme.typography.titleMedium,
-                color = TextPrimary
-            )
-            Spacer(Modifier.width(8.dp))
-            // State chip
-            StateChip(state = state, brandColor = brandColor)
-        }
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (state == ResponseState.COMPLETE && latencyMs > 0) {
-                Text(
-                    text = "${latencyMs / 1000.0}s · $wordCount w",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted
-                )
-                Spacer(Modifier.width(4.dp))
-            }
-            IconButton(onClick = onCopy, modifier = Modifier.size(32.dp)) {
-                Icon(
-                    imageVector = Icons.Rounded.ContentCopy,
-                    contentDescription = "Copy",
-                    tint = TextMuted,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-        }
-    }
+            .size(27.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Rule)
+            .border(1.dp, Rule, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { content() }
 }
 
 @Composable
-private fun StateChip(state: ResponseState, brandColor: Color) {
-    val (label, color) = when (state) {
-        ResponseState.IDLE           -> "Idle" to TextMuted
-        ResponseState.LOADING        -> "Connecting…" to brandColor
-        ResponseState.STREAMING      -> "Streaming" to StatusStreaming
-        ResponseState.COMPLETE       -> "Done" to Color(0xFF22C55E)
-        ResponseState.ERROR          -> "Error" to StatusError
-        ResponseState.SESSION_EXPIRED -> "Expired" to StatusError
-    }
-    // Streaming pulse
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val alpha by infiniteTransition.animateFloat(
-        initialValue = 0.5f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Reverse),
-        label = "alpha"
-    )
+private fun FooterChip(label: String, onClick: () -> Unit) {
     Text(
         text = label,
         style = MaterialTheme.typography.labelSmall,
-        color = if (state == ResponseState.STREAMING) color.copy(alpha = alpha) else color
+        color = Ink4,
+        modifier = Modifier
+            .clip(RoundedCornerShape(7.dp))
+            .background(Rule2)
+            .border(1.dp, Rule, RoundedCornerShape(7.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        fontSize = 11.sp
     )
 }
 
 @Composable
-private fun ResponseTextBody(text: String) {
-    val scrollState = rememberScrollState()
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium.copy(
-            fontFamily = FontFamily.Default,
-            lineHeight = 22.sp,
-            color = TextPrimary
-        ),
-        modifier = Modifier.verticalScroll(scrollState)
-    )
-}
-
-@Composable
-private fun IdlePlaceholder(provider: LLMProvider) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = "Waiting for prompt…",
-            style = MaterialTheme.typography.bodySmall,
-            color = TextMuted
-        )
-    }
-}
-
-@Composable
-private fun LoadingDots(color: Color) {
+private fun TypingDots(color: Color) {
     val infiniteTransition = rememberInfiniteTransition(label = "dots")
-    val offset by infiniteTransition.animateFloat(
-        initialValue = 0f, targetValue = 3f,
-        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart),
-        label = "dotPos"
-    )
-    val dotIndex = offset.toInt()
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        repeat(3) { i ->
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(3) { idx ->
+            val alpha by infiniteTransition.animateFloat(
+                initialValue = 0.3f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    tween(400, delayMillis = idx * 133),
+                    RepeatMode.Reverse
+                ),
+                label = "dot$idx"
+            )
             Box(
                 modifier = Modifier
-                    .size(if (i == dotIndex) 8.dp else 6.dp)
+                    .size(5.dp)
                     .clip(CircleShape)
-                    .background(color.copy(alpha = if (i == dotIndex) 1f else 0.35f))
+                    .background(color.copy(alpha = alpha))
             )
-        }
-    }
-}
-
-@Composable
-private fun ErrorBody(message: String) {
-    Row(
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Error,
-            contentDescription = null,
-            tint = StatusError,
-            modifier = Modifier.size(18.dp)
-        )
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodySmall,
-            color = StatusError,
-            overflow = TextOverflow.Visible
-        )
-    }
-}
-
-@Composable
-private fun SessionExpiredBody(
-    provider: LLMProvider,
-    onRelinkClick: ((LLMProvider) -> Unit)?
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(Icons.Rounded.LockOpen, null, tint = StatusError, modifier = Modifier.size(18.dp))
-            Text(
-                text = "Session expired. Please re-link your account in Settings.",
-                style = MaterialTheme.typography.bodySmall,
-                color = StatusError
-            )
-        }
-        if (onRelinkClick != null) {
-            androidx.compose.material3.TextButton(onClick = { onRelinkClick(provider) }) {
-                Text("Re-link ${provider.displayName}", color = provider.brandColorCompose())
-            }
         }
     }
 }
