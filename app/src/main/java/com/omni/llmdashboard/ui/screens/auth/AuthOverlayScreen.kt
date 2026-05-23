@@ -2,6 +2,8 @@ package com.omni.llmdashboard.ui.screens.auth
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -79,7 +81,6 @@ fun AuthOverlayScreen(
     var captureTriggered by remember { mutableStateOf(false) }
     val brandColor = provider.brandColorCompose()
 
-    // Trigger delayed cookie capture when URL matches success pattern
     LaunchedEffect(captureTriggered) {
         if (!captureTriggered) return@LaunchedEffect
         // Wait for cookies to settle after redirect
@@ -91,7 +92,12 @@ fun AuthOverlayScreen(
             // Retry once more after another second
             delay(1000)
             val retried = cookieManager.captureCookies(provider)
-            if (retried) onAuthSuccess()
+            if (retried) {
+                onAuthSuccess()
+            } else {
+                // If it completely failed (e.g. false positive URL match), reset so it can trigger again
+                captureTriggered = false
+            }
         }
     }
 
@@ -149,20 +155,24 @@ fun AuthOverlayScreen(
                             javaScriptEnabled = true
                             domStorageEnabled = true
                             @Suppress("DEPRECATION")
-                            databaseEnabled = false          // deprecated but avoids warning
+                            databaseEnabled = true
+                            javaScriptCanOpenWindowsAutomatically = false
                             setSupportMultipleWindows(false)
-                            setSupportZoom(false)
-                            builtInZoomControls = false
+                            setSupportZoom(true)
+                            builtInZoomControls = true
                             displayZoomControls = false
                             loadWithOverviewMode = true
                             useWideViewPort = true
-                            // ★ CRITICAL: Chrome UA without "wv" flag
-                            // Google detects "wv" in the UA and blocks OAuth
+                            
+                            // ★ CRITICAL: Mobile UA without "wv" flag
+                            // Unifies the auth session fingerprint with the headless engine
                             userAgentString =
                                 "Mozilla/5.0 (Linux; Android 14; Pixel 8) " +
                                 "AppleWebKit/537.36 (KHTML, like Gecko) " +
                                 "Chrome/124.0.6367.82 Mobile Safari/537.36"
                         }
+                        
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
                         webViewClient = object : WebViewClient() {
 
@@ -184,8 +194,13 @@ fun AuthOverlayScreen(
 
                                 // ★ Success URL detection — check all comma-separated patterns
                                 val patterns = provider.successUrlPattern.split(",")
-                                val isSuccess = patterns.any { pattern ->
-                                    url.contains(pattern.trim(), ignoreCase = true)
+                                val isSuccess = patterns.any { rawPattern ->
+                                    val pattern = rawPattern.trim()
+                                    if (pattern.startsWith("^") && pattern.endsWith("${'$'}")) {
+                                        url.matches(pattern.toRegex(RegexOption.IGNORE_CASE))
+                                    } else {
+                                        url.contains(pattern, ignoreCase = true)
+                                    }
                                 }
 
                                 if (isSuccess && !captureTriggered) {
@@ -197,22 +212,11 @@ fun AuthOverlayScreen(
                                 view: WebView,
                                 request: WebResourceRequest
                             ): Boolean {
-                                val url = request.url.toString()
-                                val host = request.url.host ?: return false
-
-                                // ★ KEY FIX: For Google OAuth domains, reload with
-                                // X-Requested-With suppressed. Android WebView auto-adds
-                                // this header which Google uses to detect & block WebView OAuth.
-                                if (host.endsWith(".google.com") || host == "accounts.google.com") {
-                                    view.loadUrl(url, mapOf("X-Requested-With" to ""))
-                                    return true
-                                }
-
-                                return false  // Let WebView handle all other URLs
+                                return false // Let WebView handle all URLs natively to preserve OAuth state
                             }
                         }
 
-                        // Load initial URL with header suppressed if Google
+                        // Load initial URL with header suppressed only for the very first load to bypass 403
                         if (provider == LLMProvider.GEMINI) {
                             loadUrl(provider.loginUrl, mapOf("X-Requested-With" to ""))
                         } else {

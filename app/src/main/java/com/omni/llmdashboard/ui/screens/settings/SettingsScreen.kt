@@ -208,35 +208,66 @@ fun SettingsScreen(
 
 @Composable
 private fun SettingsHeader() {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(Paper)
-            .padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 14.dp)
     ) {
-        Column {
-            Text(
-                text = "ACCOUNTS",
-                style = MaterialTheme.typography.labelSmall,
-                color = Ink4,
-                letterSpacing = 1.4.sp
-            )
-            Row(verticalAlignment = Alignment.Bottom) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
                 Text(
-                    text = "Link ",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = Ink,
-                    fontWeight = FontWeight.W700
+                    text = "PROFILE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Ink4,
+                    letterSpacing = 1.4.sp
                 )
-                Text(
-                    text = "Setup",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = Ink3,
-                    fontStyle = FontStyle.Italic,
-                    fontWeight = FontWeight.W400
-                )
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = "Your ",
+                        style = MaterialTheme.typography.displayLarge,
+                        color = Ink,
+                        fontWeight = FontWeight.W700
+                    )
+                    Text(
+                        text = "Accounts",
+                        style = MaterialTheme.typography.displayLarge,
+                        color = Ink3,
+                        fontStyle = FontStyle.Italic,
+                        fontWeight = FontWeight.W400
+                    )
+                }
+            }
+        }
+        
+        Spacer(Modifier.height(24.dp))
+        
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(SurfaceWhite)
+                .border(1.dp, Rule, RoundedCornerShape(16.dp))
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(Ink),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("O", color = SurfaceWhite, style = MaterialTheme.typography.headlineMedium)
+            }
+            Column {
+                Text("Omni User", style = MaterialTheme.typography.titleLarge, color = Ink)
+                Text("user@omni.ai", style = MaterialTheme.typography.bodyMedium, color = Ink4)
             }
         }
     }

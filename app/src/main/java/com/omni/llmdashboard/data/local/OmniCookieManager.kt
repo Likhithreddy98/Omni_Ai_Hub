@@ -39,7 +39,13 @@ class OmniCookieManager @Inject constructor(
             .joinToString("; ")
             .trim()
 
-        return if (allCookies.isNotBlank()) {
+        val hasAuthCookie = when (provider) {
+            LLMProvider.CHATGPT -> allCookies.contains("next-auth.session-token")
+            LLMProvider.CLAUDE -> allCookies.contains("sessionKey")
+            LLMProvider.GEMINI -> allCookies.contains("__Secure-1PSID")
+        }
+
+        return if (allCookies.isNotBlank() && hasAuthCookie) {
             secureStorage.saveCookies(provider, allCookies)
             nativeCookieManager.flush()
             true

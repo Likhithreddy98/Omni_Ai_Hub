@@ -2,7 +2,9 @@ package com.omni.llmdashboard.ui.screens.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.omni.llmdashboard.data.local.HistoryRepository
 import com.omni.llmdashboard.data.repository.SessionRepository
+import com.omni.llmdashboard.domain.model.HistoryItem
 import com.omni.llmdashboard.domain.model.LLMProvider
 import com.omni.llmdashboard.domain.model.LLMResponse
 import com.omni.llmdashboard.domain.model.ResponseState
@@ -31,7 +33,8 @@ data class HomeUiState(
 class HomeViewModel @Inject constructor(
     private val webViewPool: HeadlessWebViewPool,
     private val bridgeHandler: JsBridgeHandler,
-    private val sessionRepository: SessionRepository
+    private val sessionRepository: SessionRepository,
+    private val historyRepository: HistoryRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -108,6 +111,16 @@ class HomeViewModel @Inject constructor(
                             ResponseState.SESSION_EXPIRED,
                             ResponseState.IDLE
                         )
+                    }
+
+                    if (state.isSubmitting && allDone) {
+                        // Persist to history
+                        val responsesMap = updated.mapValues { it.value.text }
+                        val historyItem = HistoryItem(
+                            prompt = state.promptText,
+                            responses = responsesMap.mapKeys { it.key.name }
+                        )
+                        historyRepository.saveHistoryItem(historyItem)
                     }
 
                     state.copy(

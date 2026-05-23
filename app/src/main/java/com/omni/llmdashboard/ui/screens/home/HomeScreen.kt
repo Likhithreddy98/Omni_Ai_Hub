@@ -95,8 +95,7 @@ fun HomeScreen(
             NexusHeader(
                 linkedCount = linkedCount,
                 hasResponses = hasResponses,
-                onClear = viewModel::clearResponses,
-                onSettings = onNavigateToSettings
+                onClear = viewModel::clearResponses
             )
 
             HorizontalDivider(color = Rule, thickness = 1.dp)
@@ -172,8 +171,7 @@ fun HomeScreen(
 private fun NexusHeader(
     linkedCount: Int,
     hasResponses: Boolean,
-    onClear: () -> Unit,
-    onSettings: () -> Unit
+    onClear: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -218,9 +216,6 @@ private fun NexusHeader(
                         Icon(Icons.Rounded.Clear, "Clear", tint = Ink3, modifier = Modifier.size(16.dp))
                     }
                 )
-            }
-            IconPillBtn(onClick = onSettings) {
-                Icon(Icons.Rounded.Settings, "Settings", tint = Ink3, modifier = Modifier.size(16.dp))
             }
         }
     }

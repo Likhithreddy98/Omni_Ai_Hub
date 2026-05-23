@@ -2,17 +2,6 @@ package com.omni.llmdashboard.engine.scripts
 
 object ChatGPTScript {
 
-    /**
-     * Injected into the headless ChatGPT WebView.
-     * Replaces {{PROMPT}} at runtime before injection.
-     *
-     * Strategy:
-     *  1. Find the contenteditable div (#prompt-textarea or fallback selectors)
-     *  2. Set its text content and fire synthetic input events
-     *  3. Click the send button
-     *  4. MutationObserver watches the assistant message container
-     *  5. Stabilization timer fires postMessage once streaming stops
-     */
     fun buildScript(prompt: String): String {
         val escaped = prompt
             .replace("\\", "\\\\")
@@ -25,13 +14,15 @@ object ChatGPTScript {
 
   const PROMPT = `$escaped`;
   const PROVIDER = 'CHATGPT';
-  let startTime = Date.now();
-  let observer = null;
   let stabilizationTimer = null;
   let lastText = '';
-  let completionChecks = 0;
 
-  // ── Native bridge helper ───────────────────────────────────────────────
+  // Clean up previous observer if it exists
+  if (window.omniChatGptObserver) {
+    window.omniChatGptObserver.disconnect();
+    window.omniChatGptObserver = null;
+  }
+
   function postToNative(type, payload) {
     try {
       if (window.OmniAndroidBridge) {
@@ -42,10 +33,9 @@ object ChatGPTScript {
           timestamp: Date.now()
         }));
       }
-    } catch(e) { console.error('[OmniLLM] Bridge error:', e); }
+    } catch(e) {}
   }
 
-  // ── Element selectors with fallbacks ─────────────────────────────────
   function findInput() {
     return document.getElementById('prompt-textarea')
       || document.querySelector('div[contenteditable="true"][data-virtualkeyboard-shown]')
@@ -54,14 +44,13 @@ object ChatGPTScript {
   }
 
   function findSendButton() {
-    return document.querySelector('[data-testid="fruitjuice-send-button"]')
-      || document.querySelector('[data-testid="send-button"]')
+    return document.querySelector('[data-testid="send-button"]')
+      || document.querySelector('[data-testid="fruitjuice-send-button"]')
       || document.querySelector('button[aria-label="Send message"]')
       || document.querySelector('button[aria-label*="Send"]')
       || document.querySelector('button[data-testid*="send"]');
   }
 
-  // ── Extract latest assistant response text ────────────────────────────
   function getLatestAssistantText() {
     const messages = document.querySelectorAll('[data-message-author-role="assistant"]');
     if (!messages.length) return '';
@@ -70,7 +59,6 @@ object ChatGPTScript {
     return (prose || last).innerText.trim();
   }
 
-  // ── Detect if streaming has stabilized ──────────────────────────────
   function isStreamingActive() {
     return !!(
       document.querySelector('[data-testid="stop-button"]')
@@ -80,14 +68,16 @@ object ChatGPTScript {
     );
   }
 
-  // ── Stabilization logic: fire complete after 1.5 s of no change ──────
   function scheduleStabilization(text) {
     if (stabilizationTimer) clearTimeout(stabilizationTimer);
     stabilizationTimer = setTimeout(function() {
       if (!isStreamingActive()) {
         const finalText = getLatestAssistantText();
         if (finalText) {
-          if (observer) { observer.disconnect(); observer = null; }
+          if (window.omniChatGptObserver) { 
+            window.omniChatGptObserver.disconnect(); 
+            window.omniChatGptObserver = null; 
+          }
           postToNative('COMPLETE', finalText);
         }
       } else {
@@ -96,10 +86,9 @@ object ChatGPTScript {
     }, 1500);
   }
 
-  // ── MutationObserver to watch DOM changes ────────────────────────────
   function startObserver() {
     const target = document.querySelector('main') || document.body;
-    observer = new MutationObserver(function(mutations) {
+    window.omniChatGptObserver = new MutationObserver(function(mutations) {
       const currentText = getLatestAssistantText();
       if (currentText && currentText !== lastText) {
         lastText = currentText;
@@ -107,61 +96,60 @@ object ChatGPTScript {
         scheduleStabilization(currentText);
       }
     });
-    observer.observe(target, { childList: true, subtree: true, characterData: true });
+    window.omniChatGptObserver.observe(target, { childList: true, subtree: true, characterData: true });
   }
 
-  // ── Inject prompt and submit ──────────────────────────────────────────
   function injectAndSend() {
-    const input = findInput();
-    if (!input) {
-      postToNative('ERROR', 'Input element not found. The DOM may have changed.');
-      return;
-    }
+    let attempts = 0;
+    const interval = setInterval(function() {
+      attempts++;
+      const input = findInput();
+      
+      if (input) {
+        clearInterval(interval);
+        input.focus();
+        input.innerHTML = '';
+        
+        // This command effectively triggers React synthetic events for contenteditable
+        document.execCommand('insertText', false, PROMPT);
+        
+        if (!input.innerText.trim()) {
+          input.innerText = PROMPT;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        }
 
-    // Clear existing content
-    input.focus();
-    input.innerHTML = '';
+        postToNative('LOADING', 'Waiting for ChatGPT send button...');
 
-    // Insert text via execCommand (most reliable for contenteditable)
-    document.execCommand('insertText', false, PROMPT);
-
-    // Fallback: set innerText and dispatch events manually
-    if (!input.innerText.trim()) {
-      input.innerText = PROMPT;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-
-    postToNative('LOADING', 'Prompt injected, waiting for send button...');
-
-    // Give React time to update its virtual DOM
-    setTimeout(function() {
-      const sendBtn = findSendButton();
-      if (!sendBtn) {
-        postToNative('ERROR', 'Send button not found.');
-        return;
+        // Poll for send button in case React is slow to enable it
+        let btnAttempts = 0;
+        const btnInterval = setInterval(function() {
+          btnAttempts++;
+          const sendBtn = findSendButton();
+          
+          if (sendBtn && !sendBtn.disabled) {
+            clearInterval(btnInterval);
+            startObserver();
+            sendBtn.click();
+            postToNative('LOADING', 'Sent. Observing response...');
+          } else if (btnAttempts >= 10) {
+            clearInterval(btnInterval);
+            postToNative('ERROR', 'ChatGPT Send button disabled or not found.');
+          }
+        }, 500);
+      } else if (attempts >= 15) {
+        clearInterval(interval);
+        postToNative('ERROR', 'ChatGPT input element not found. Please refresh or relink.');
       }
-      startObserver();
-      sendBtn.click();
-      postToNative('LOADING', 'Sent. Observing response stream...');
-    }, 600);
+    }, 1000);
   }
 
-  // ── Auth check: redirect means session expired ────────────────────────
-  if (window.location.href.includes('/auth/login')
-      || window.location.href.includes('/login')) {
-    postToNative('SESSION_EXPIRED', 'Redirected to login. Session has expired.');
+  if (window.location.href.includes('/auth/login') || window.location.href.includes('/login')) {
+    postToNative('SESSION_EXPIRED', 'Redirected to login.');
     return;
   }
 
-  // ── Wait for page to be ready ─────────────────────────────────────────
-  if (document.readyState === 'complete' || document.readyState === 'interactive') {
-    setTimeout(injectAndSend, 500);
-  } else {
-    document.addEventListener('DOMContentLoaded', function() {
-      setTimeout(injectAndSend, 500);
-    });
-  }
+  injectAndSend();
 })();
         """.trimIndent()
     }

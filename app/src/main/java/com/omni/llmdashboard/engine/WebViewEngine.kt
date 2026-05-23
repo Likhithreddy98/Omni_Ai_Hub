@@ -136,9 +136,9 @@ class WebViewEngine(
 
     companion object {
         private const val DESKTOP_USER_AGENT =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8) " +
             "AppleWebKit/537.36 (KHTML, like Gecko) " +
-            "Chrome/124.0.0.0 Safari/537.36"
+            "Chrome/124.0.6367.82 Mobile Safari/537.36"
 
         private val LOGIN_PATTERNS = listOf(
             "/auth/login", "/login", "accounts.google.com",
