@@ -1,18 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="background_deep">#FF080C14</color>
-    <color name="background_surface">#FF0F1522</color>
-    <color name="background_card">#FF141B2D</color>
-    <color name="background_elevated">#FF1A2238</color>
-    <color name="accent_primary">#FF6C63FF</color>
-    <color name="accent_secondary">#FF00D4FF</color>
-    <color name="chatgpt_green">#FF10A37F</color>
-    <color name="claude_amber">#FFCC785C</color>
-    <color name="gemini_blue">#FF4285F4</color>
-    <color name="text_primary">#FFF0F4FF</color>
-    <color name="text_secondary">#FF8892B0</color>
-    <color name="text_muted">#FF4A5568</color>
-    <color name="status_success">#FF22C55E</color>
-    <color name="status_error">#FFEF4444</color>
-    <color name="status_warning">#FFF59E0B</color>
-    <color name="border_subtle">#FF1E2A45</color>
+    <color name="background_paper">#F7F5F0</color>
+    <color name="ink">#0F0E0C</color>
+    <color name="rule">#E8E5DF</color>
+    <color name="gpt_high">#10A37F</color>
+    <color name="claude_high">#D97859</color>
+    <color name="gemini_high">#4A8CF7</color>
 </resources>
