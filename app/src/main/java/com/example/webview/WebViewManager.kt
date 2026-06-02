@@ -28,7 +28,8 @@ object WebViewManager {
         AiPlatform.CHATGPT to ChatGptAdapter(),
         AiPlatform.GEMINI to GeminiAdapter(),
         AiPlatform.CLAUDE to ClaudeAdapter(),
-        AiPlatform.PERPLEXITY to PerplexityAdapter()
+        AiPlatform.PERPLEXITY to PerplexityAdapter(),
+        AiPlatform.DEEPSEEK to DeepSeekAdapter()
     )
 
     var onResponseUpdate: ((AiPlatform, String) -> Unit)? = null
