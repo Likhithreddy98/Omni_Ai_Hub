@@ -23,6 +23,7 @@ import android.content.SharedPreferences
 
 data class UiState(
     val showWelcomeScreen: Boolean = true,
+    val showInstructionScreen: Boolean = false,
     val selectedTab: String = "Compare",
     val promptInput: String = "",
     val streamingResponses: Map<AiPlatform, String> = emptyMap(),
@@ -31,7 +32,8 @@ data class UiState(
     val userAge: String = "",
     val userEmail: String = "",
     val isGenerating: Boolean = false,
-    val selectedHistorySessionId: Long? = null
+    val selectedHistorySessionId: Long? = null,
+    val selectedImages: List<android.net.Uri> = emptyList()
 )
 
 class MainViewModel(
@@ -63,6 +65,7 @@ class MainViewModel(
 
     init {
         val isFirstTime = prefs.getBoolean("isFirstTime", true)
+        val savedInstructions = prefs.getBoolean("showInstructions", false)
         val savedName = prefs.getString("userName", "") ?: ""
         val savedAge = prefs.getString("userAge", "") ?: ""
         val savedEmail = prefs.getString("userEmail", "") ?: ""
@@ -76,6 +79,7 @@ class MainViewModel(
 
         _uiState.update { it.copy(
             showWelcomeScreen = isFirstTime,
+            showInstructionScreen = if (!isFirstTime) savedInstructions else false,
             userName = savedName,
             userAge = savedAge,
             userEmail = savedEmail,
@@ -148,15 +152,26 @@ class MainViewModel(
     }
 
     fun completeOnboarding() {
-        _uiState.update { it.copy(showWelcomeScreen = false) }
+        _uiState.update { it.copy(showWelcomeScreen = false, showInstructionScreen = true) }
         val state = _uiState.value
         prefs.edit()
             .putBoolean("isFirstTime", false)
+            .putBoolean("showInstructions", true)
             .putString("userName", state.userName)
             .putString("userAge", state.userAge)
             .putString("userEmail", state.userEmail)
             .putStringSet("activePlatforms", state.activePlatforms.map { it.name }.toSet())
             .apply()
+    }
+
+    fun dismissInstructions() {
+        _uiState.update { it.copy(showInstructionScreen = false) }
+        prefs.edit().putBoolean("showInstructions", false).apply()
+    }
+
+    fun showInstructionsAgain() {
+        _uiState.update { it.copy(showInstructionScreen = true) }
+        prefs.edit().putBoolean("showInstructions", true).apply()
     }
 
     fun onTabSelected(tab: String) {
@@ -176,11 +191,33 @@ class MainViewModel(
         }
     }
 
+    fun addImageUris(uris: List<android.net.Uri>) {
+        _uiState.update { state ->
+            val updated = state.selectedImages.toMutableList()
+            updated.addAll(uris)
+            state.copy(selectedImages = updated)
+        }
+    }
+
+    fun removeImageUri(uri: android.net.Uri) {
+        _uiState.update { state ->
+            val updated = state.selectedImages.toMutableList()
+            updated.remove(uri)
+            state.copy(selectedImages = updated)
+        }
+    }
+
+    fun clearImageUris() {
+        _uiState.update { it.copy(selectedImages = emptyList()) }
+    }
+
     fun sendPrompt() {
         val prompt = _uiState.value.promptInput
-        if (prompt.isBlank()) return
+        if (prompt.isBlank() && _uiState.value.selectedImages.isEmpty()) return
 
         val active = _uiState.value.activePlatforms
+        val selectedUris = _uiState.value.selectedImages
+
         // Clear previous streams for active platforms
         _uiState.update { state ->
             val newResponses = state.streamingResponses.toMutableMap()
@@ -189,23 +226,46 @@ class MainViewModel(
                 streamingResponses = newResponses,
                 selectedTab = "Compare",
                 promptInput = "",
+                selectedImages = emptyList(),
                 isGenerating = true
             )
+        }
+
+        // Convert selected images to base64 encoding
+        val base64Images = mutableListOf<Pair<String, String>>()
+        WebViewManager.currentActivityContext?.let { ctx ->
+            selectedUris.forEach { uri ->
+                try {
+                    val resolver = ctx.contentResolver
+                    val mimeType = resolver.getType(uri) ?: "image/jpeg"
+                    val inputStream = resolver.openInputStream(uri)
+                    val bytes = inputStream?.readBytes()
+                    inputStream?.close()
+                    if (bytes != null) {
+                        val base64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+                        base64Images.add(Pair(base64, mimeType))
+                    }
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
         }
 
         // Trigger WebView Injection
         active.forEach { platform ->
             WebViewManager.currentActivityContext?.let { ctx ->
-                WebViewManager.sendPrompt(ctx, platform, prompt)
+                WebViewManager.sendPrompt(ctx, platform, prompt, base64Images)
             }
         }
 
         // Save to DB History
         viewModelScope.launch {
-            val sessionId = chatRepository.saveSession(prompt.take(30) + "...")
+            val visualMarker = if (selectedUris.isNotEmpty()) "[Images Attached] " else ""
+            val displayPrompt = visualMarker + prompt
+            val sessionId = chatRepository.saveSession(displayPrompt.take(30) + "...")
             currentSessionId = sessionId
             active.forEach { platform ->
-                chatRepository.saveMessage(sessionId, prompt, platform.name, "Processing...")
+                chatRepository.saveMessage(sessionId, displayPrompt, platform.name, "Processing...")
             }
             // fallback timeout just in case no responses come
             debounceJob?.cancel()

@@ -17,11 +17,46 @@ import com.example.webview.WebViewManager
 
 class MainActivity : ComponentActivity() {
 
+    private val fileChooserLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        val uris = if (result.resultCode == android.app.Activity.RESULT_OK && data != null) {
+            val clipData = data.clipData
+            if (clipData != null) {
+                val list = mutableListOf<android.net.Uri>()
+                for (i in 0 until clipData.itemCount) {
+                    list.add(clipData.getItemAt(i).uri)
+                }
+                list.toTypedArray()
+            } else {
+                val dataUri = data.data
+                if (dataUri != null) arrayOf(dataUri) else null
+            }
+        } else {
+            null
+        }
+        com.example.webview.WebViewManager.fileChooserCallback?.onReceiveValue(uris)
+        com.example.webview.WebViewManager.fileChooserCallback = null
+    }
+
+    fun launchFileChooser(intent: android.content.Intent) {
+        try {
+            fileChooserLauncher.launch(intent)
+        } catch (e: Exception) {
+            com.example.webview.WebViewManager.fileChooserCallback?.onReceiveValue(null)
+            com.example.webview.WebViewManager.fileChooserCallback = null
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        
         enableEdgeToEdge()
 
-        val db = Room.databaseBuilder(applicationContext, AppDatabase::class.java, "aihub-db").build()
+        val db = Room.databaseBuilder(applicationContext, AppDatabase::class.java, "aihub-db")
+            .fallbackToDestructiveMigration()
+            .build()
         val repo = ChatRepository(db.chatDao())
         
         // Use singleton WebViewManager
